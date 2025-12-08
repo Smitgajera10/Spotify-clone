@@ -13,7 +13,6 @@ function Home() {
   useEffect(() => {
     // Check if mobile device
     const checkIfMobile = async() => {
-      const test = await makeUnauthenticatedPOSTRequest("/");
       const userAgent = navigator.userAgent;
       const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(userAgent);
       setIsMobile(isMobile);

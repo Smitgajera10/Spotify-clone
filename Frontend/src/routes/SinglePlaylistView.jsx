@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useContext } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import LoggedInContainer from "../containers/LoggedInContainer";
 import {
@@ -10,6 +10,7 @@ import songContext from '../contexts/songContext.js';
 import SingleSongCard from "../components/SingleSongCard";
 import SpotifyImportModal from "../models/SpotifyImportModal.jsx";
 import { Icon } from "@iconify/react/dist/iconify.js";
+import { useAppStore } from "../store/useAppStore.js";
 
 const SinglePlaylistView = () => {
     const [playlistDetails, setPlaylistDetails] = useState({});
@@ -21,7 +22,9 @@ const SinglePlaylistView = () => {
     const [uploading, setUploading] = useState(false);
     const fileInputRef = useRef(null);
     const { playlistId } = useParams();
-    const {setCurrentSong, setPlaylist } = useContext(songContext);
+    const playSong = useAppStore(state => state.playSong)
+    const setPlaylistQueue = useAppStore(state => state.setPlaylistQueue);
+
     const [showImportModal, setShowImportModal] = useState(false);
     const navigate = useNavigate()
 
@@ -41,7 +44,7 @@ const SinglePlaylistView = () => {
 
     useEffect(() => {
         if (playlistDetails?.songs?.length > 0) {
-            setPlaylist(playlistDetails.songs);
+            setPlaylistQueue(playlistDetails.songs);;
         }
     }, [playlistDetails?.songs]);
 
@@ -196,8 +199,8 @@ const SinglePlaylistView = () => {
         const randomIndex = Math.floor(Math.random() * playlistDetails.songs.length);
         const randomSong = playlistDetails.songs[randomIndex];
 
-        setPlaylist(playlistDetails.songs); // for autoplay context
-        setCurrentSong(randomSong);         // start playing random song
+        setPlaylistQueue(playlistDetails.songs);// for autoplay context
+        playSong(randomSong);         // start playing random song
     };
 
     return (

@@ -16,10 +16,12 @@ import TrendingContext from "./contexts/TrendingContext.js";
 import TrendingSongs from "./routes/TrendingSongs.jsx";
 import PlaylistMobile from "./routes/PlaylistMobile.jsx";
 import SkeletonCard from "./components/SkeletonCard.jsx";
+import { useAppStore } from "./store/useAppStore.js";
+import { useEffect } from "react";
+import { makeAuthenticatedGETRequest } from "./utils/ServerHelpers.js";
 
 function App() {
   const [cookie, setCookie] = useCookies(["token"]);
-  const [currentSong, setCurrentSong] = useState(null);
   const [soundPlayed, setSoundPlayed] = useState(null);
   const [isPaused, setIsPaused] = useState(true);
   const [playlist, setPlaylist] = useState([]);
@@ -30,6 +32,15 @@ function App() {
   const [trendingRadio , setTrendingRadio] = useState([]);
   const [hasFetched , setHasFetched] = useState(false);
 
+  const setUserPlaylists = useAppStore(s => s.setUserPlaylists);
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await makeAuthenticatedGETRequest("/playlist/me");
+        setUserPlaylists(res.data || []);
+      } catch (e) { console.error(e); }
+    })();
+  }, [setUserPlaylists]);
   return (
     <>
       <BrowserRouter>
@@ -37,7 +48,7 @@ function App() {
           {cookie.token ? (
             // routes for loggdin
             <SearchProvider>
-              <songContext.Provider value={{ currentSong, setCurrentSong, soundPlayed, setSoundPlayed, isPaused, setIsPaused, playlist, setPlaylist }}>
+              <songContext.Provider value={{ soundPlayed, setSoundPlayed, isPaused, setIsPaused, playlist, setPlaylist }}>
                 <Routes>
                   <Route path='/' element={
                     <Suspense fallback={<SkeletonCard />}>

@@ -17,19 +17,26 @@ router.get('/search', async (req, res) => {
   if (!query) return res.status(400).json({ error: 'Query is required' });
 
   try {
-    // 1. Fetch from API
     const response = await axios.get(`${SAAVN_BASE_URL}/search/songs?query=${query}`);
     const results = response.data?.data?.results || [];
 
-    // 2. Map to your Song model format
-    const formattedSongs = results.map(song => ({
-      _id : song.id,
-      name: song.name,
-      thumbnail: song.image?.[2]?.url || '',
-      track: song.downloadUrl?.[4]?.url.replace("http://", "https://") || '',
-      artist: undefined ,
-      artistName : song.artists?.primary?.[0].name
-    }));
+    // ⭐ Sort by playCount DESC
+    results.sort((a, b) => (b.playCount || 0) - (a.playCount || 0));
+
+    // Format songs
+    const formattedSongs = results.map(song => {
+      const primaryArtist = song.artists?.primary?.[0];
+
+      return {
+        _id: song.id,
+        name: song.name || "Unknown Song",
+        thumbnail: song.image?.[2]?.url?.replace("http://", "https://") || "",
+        track: song.downloadUrl?.[4]?.url?.replace("http://", "https://") || "",
+        playCount: song.playCount || 0,  // ⭐ include playCount
+        artist: primaryArtist?.id,
+        artistName: primaryArtist?.name || "Unknown Artist",
+      };
+    });
 
     res.json(formattedSongs);
   } catch (error) {
@@ -37,6 +44,7 @@ router.get('/search', async (req, res) => {
     res.status(500).json({ error: 'Failed to fetch songs' });
   }
 });
+
 
 
 router.get("/tsongs", async (req, res) => {
@@ -58,32 +66,48 @@ router.get("/tsongs", async (req, res) => {
 async function updateTrendingSongs() {
   try {
     const trending = await scrapeKworbTrendingSongs();
+
     const results = await Promise.all(
       trending.map(async (songTitle) => {
         if (!songTitle) return null;
+
         try {
-          const searchRes = await axios.get(
-            `${SAAVN_BASE_URL}/search/songs`,
-            { params: { query: songTitle } }
-          );
-          const match = searchRes.data?.data?.results?.[0];
-          if (!match) return null;
+          const searchRes = await axios.get(`${SAAVN_BASE_URL}/search/songs`, {
+            params: {
+              query: songTitle,
+              limit: 8   // fetch more to sort properly
+            }
+          });
+
+          const allResults = searchRes.data?.data?.results || [];
+          if (!allResults.length) return null;
+
+          // ---- ⭐ Sort by playCount (descending) ----
+          const bestMatch = allResults
+            .filter(s => s.playCount !== undefined)
+            .sort((a, b) => b.playCount - a.playCount)[0];
+
+          if (!bestMatch) return null;
+
           return {
-            _id: match.id,
-            name: match.name,
-            thumbnail: match.image?.[2]?.url || "",
-            artistName: match.artists?.primary?.[0].name,
-            track: match.downloadUrl?.[4]?.url.replace("http://", "https://") || "",
-            artist : undefined
+            _id: bestMatch.id,
+            name: bestMatch.name,
+            thumbnail: bestMatch.image?.[2]?.url || "",
+            artistName: bestMatch.artists?.primary?.[0]?.name || "",
+            track: bestMatch.downloadUrl?.[4]?.url.replace("http://", "https://") || "",
+            artist: undefined
           };
-        } catch (e) {
+
+        } catch (err) {
           return null;
         }
       })
     );
-    const uniqueSongs = Array.from(new Map(results.filter(Boolean).map(song => [song._id, song])).values());
 
-    // Clear old trending songs and save new ones
+    const uniqueSongs = Array.from(
+      new Map(results.filter(Boolean).map((s) => [s._id, s])).values()
+    );
+
     await TrendingSongs.updateOne(
       {},
       { songs: uniqueSongs, updatedAt: new Date() },
@@ -91,10 +115,12 @@ async function updateTrendingSongs() {
     );
 
     console.log("Trending songs updated!");
+
   } catch (err) {
     console.error("Failed to update trending songs:", err.message);
   }
 }
+
 
 // Schedule to run once a week (Sunday)
 cron.schedule("0 0 * * 0", updateTrendingSongs);

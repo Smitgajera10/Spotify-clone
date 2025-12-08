@@ -1,11 +1,10 @@
-import { useContext, useState, useRef, useEffect, useMemo } from "react";
-import songContext from "../contexts/songContext.js";
+import {useState, useRef, useEffect, useMemo } from "react";
 import React from "react";
-
+import { useAppStore } from '../store/useAppStore.js';
 
 const SingleSongCard = ({ info, playSound }) => {
-  const { currentSong, setCurrentSong } = useContext(songContext);
-
+  const playSong = useAppStore(state => state.playSong);
+  const currentSong = useAppStore((s) => s.currentSong);
   const [duration, setDuration] = useState(null);
   const audioRef = useRef(null);
 
@@ -45,7 +44,7 @@ const SingleSongCard = ({ info, playSound }) => {
 
 
   return (
-    <div className={`flex hover:bg-gray-800 p-2 rounded-sm ${currentSong?._id === info._id ? 'bg-gray-700' : ''}`} onClick={() => setCurrentSong(info)}>
+    <div className={`flex hover:bg-gray-800 p-2 rounded-sm ${currentSong?._id === info._id ? 'bg-gray-700' : ''}`} onClick={() => playSong(info)}>
       <div className="w-12 h-12 bg-cover bg-center"
         style={{
           backgroundImage: `url("${info?.thumbnail}")`

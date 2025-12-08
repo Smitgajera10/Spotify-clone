@@ -25,6 +25,16 @@ export const makeAuthenticatedPOSTRequest = async (route , body) => {
         body : JSON.stringify(body),
     });
 
+    if (responce.status === 401) {
+    if (window.location.pathname !== "/login") {
+      localStorage.removeItem("token");
+      document.cookie = "token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
+      window.location.href = "/login";
+    }
+    return null;
+  }
+
+
     const formattedResponce = await responce.json();
     return formattedResponce;
 }
@@ -40,8 +50,11 @@ export const makeAuthenticatedGETRequest = async (route) => {
         },
     });
     if(responce.status == 401){
-        document.cookie = "token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/";
-        window.location.href = "/login";
+        if (window.location.pathname !== "/login") {
+            localStorage.removeItem("token");
+            document.cookie = "token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
+            window.location.href = "/login";
+        }
         return null; 
     }
     const formattedResponce = await responce.json();

@@ -1,35 +1,28 @@
 import '../routes/Home.css';
-import { useContext, useEffect, useLayoutEffect, useRef, useState} from 'react';
-import { Howl, Howler } from 'howler';
+import { useContext, useEffect, useRef, useState} from 'react';
 import { Link, useNavigate } from "react-router-dom";
 import { Icon } from '@iconify/react';
-import songContext from '../contexts/songContext.js';
 import IconText from '../components/IconText.jsx';
 import { SearchContext } from '../contexts/SearchContext.jsx';
 import { makeAuthenticatedGETRequest, makeAuthenticatedPOSTRequest } from '../utils/ServerHelpers.js';
 import PlaylistCard from '../components/PlaylistCard.jsx';
 import CreatePlayListModel from '../models/CreatePlaylistModel.jsx';
 import AddToPlaylistModel from '../models/AddToPlaylistModel.jsx';
+import { useAppStore } from '../store/useAppStore.js';
 
 function LoggedInContainer({ children, curActiveScreen, searchInputRef }) {
-  const { currentSong, setCurrentSong, isPaused, setIsPaused, soundPlayed, setSoundPlayed , playlist,
-  setPlaylist,} = useContext(songContext);
+  const currentSong = useAppStore((s) => s.currentSong);
+  const playNext = useAppStore(state => state.playNext);
+  const playPrevious = useAppStore(state => state.playPrevious);
+  const togglePause = useAppStore(state => state.togglePause);
+  const isPaused = useAppStore(state => state.isPaused);
+  const UserPlaylists = useAppStore(state => state.userPlaylists);
+  const setUserPlaylists = useAppStore(state => state.setUserPlaylists);
   const { searchValue, setSearchValue } = useContext(SearchContext);
-  const [UserPlaylists, setUserPlaylists] = useState([]);
   const [createPlaylistModal, setCreatePlaylistModal] = useState(false);
   const [addToPlaylistModalOpen, setAddToPlaylistModalOpen] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
 
-  const firstupdate = useRef(true);
-
-  useLayoutEffect(() => {
-    if (firstupdate.current) {
-      firstupdate.current = false;
-      return;
-    }
-    if (!currentSong) return;
-    changeSong(currentSong.track);
-  }, [currentSong && currentSong.track]);
 
   useEffect(() => {
     fetchPlaylists();
@@ -45,46 +38,7 @@ function LoggedInContainer({ children, curActiveScreen, searchInputRef }) {
     }
   };
 
-  const playSound = (songSrc) => {
-    if (!soundPlayed) return;
-    soundPlayed.play();
-  };
-
-  const changeSong = (songSrc) => {
-    if (soundPlayed) {
-      soundPlayed.stop();
-    }
-    const sound = new Howl({
-    src: [songSrc],
-    html5: true,
-    onend: () => {
-      // Auto play next song when current ends
-      const index = playlist.findIndex((s) => s._id === currentSong._id);
-      if (index !== -1 && index < playlist.length - 1) {
-        const nextSong = (index + 1) % playlist.length;
-        setCurrentSong(nextSong);
-      }
-    },
-  });
-    setSoundPlayed(sound);
-    sound.play();
-    setIsPaused(false);
-    console.log("Playing song:", currentSong);
-  };
-
-  const pauseSound = () => {
-    soundPlayed.pause();
-  };
-
-  const togglePlayPause = () => {
-    if (isPaused) {
-      playSound(currentSong.url);
-      setIsPaused(false);
-    } else {
-      pauseSound();
-      setIsPaused(true);
-    }
-  };
+  
 
   const navigate = useNavigate();
   const handleInputChange = (e) => {
@@ -99,13 +53,13 @@ function LoggedInContainer({ children, curActiveScreen, searchInputRef }) {
   const fetchPlaylists = async () => {
     try {
       const response = await makeAuthenticatedGETRequest("/playlist/me");
-      if (response.status === 401) {
+      if (response.status === 401) { 
         alert("Session expired. Please login again.");
         localStorage.clear();
         document.cookie = "token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/";
         window.location.href = "/";
       }
-
+       
       if (!response) throw new Error('Error fetching playlists');
       setUserPlaylists(response.data || []);
     } catch (error) {
@@ -356,14 +310,14 @@ function LoggedInContainer({ children, curActiveScreen, searchInputRef }) {
           <div className='flex justify-center items-center w-full sm:w-2/4 my-2 sm:my-0'>
             <div className='flex items-center justify-center space-x-4 sm:space-x-6'>
               <Icon icon="fluent:arrow-shuffle-16-filled" width="20" className="cursor-pointer text-gray-500 hover:text-white" />
-              <Icon icon="material-symbols:skip-previous-rounded" width="24" className="cursor-pointer text-gray-500 hover:text-white" />
+              <Icon icon="material-symbols:skip-previous-rounded" width="24" className="cursor-pointer text-gray-500 hover:text-white" onClick={playPrevious} />
               <Icon
                 icon={isPaused ? "ic:baseline-play-circle" : "ic:baseline-pause-circle"}
                 width="36"
                 className="cursor-pointer text-white hover:scale-105 transition-transform"
-                onClick={togglePlayPause}
+                onClick={togglePause}
               />
-              <Icon icon="material-symbols:skip-next-rounded" width="24" className="cursor-pointer text-gray-500 hover:text-white" />
+              <Icon icon="material-symbols:skip-next-rounded" width="24" className="cursor-pointer text-gray-500 hover:text-white" onClick={playNext}/>
               <Icon icon="fad:repeat" width="20" className="cursor-pointer text-gray-500 hover:text-white" />
             </div>
           </div>

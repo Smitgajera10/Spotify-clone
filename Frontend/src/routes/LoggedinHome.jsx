@@ -1,13 +1,14 @@
 import './Home.css';
 import LoggedInContainer from '../containers/LoggedInContainer';
 import { useContext, useEffect, useState } from 'react';
-import songContext from '../contexts/songContext';
 import TrendingContext from '../contexts/TrendingContext';
 import { makeAuthenticatedGETRequest } from '../utils/ServerHelpers';
 import SkeletonCard from '../components/SkeletonCard';
 import { useNavigate } from 'react-router';
+import { useAppStore } from '../store/useAppStore';
 function LoggedinHome() {
-  const { currentSong, setCurrentSong } = useContext(songContext);
+  const playSong = useAppStore(state => state.playSong);
+
   const {
     trendingSongs,
     setTrendingSongs,
@@ -119,7 +120,7 @@ function LoggedinHome() {
         {!hasFetched
           ? [...Array(6)].map((_, idx) => <SkeletonCard key={idx} />)
           : trendingSongs.slice(0, 6).map((song) => (
-            <div className="w-[160px] sm:min-w-[200px] flex-shrink-0 group relative rounded-2xl p-2 hover:bg-[#181818]" key={song._id} onClick={() => { setCurrentSong(song) }}>
+            <div className="w-[160px] sm:min-w-[200px] flex-shrink-0 group relative rounded-2xl p-2 hover:bg-[#181818]" key={song._id} onClick={() => { playSong(song) }}>
               <div className="w-[120px] h-[120px] sm:w-[150px] sm:h-[150px] m-auto rounded-2xl overflow-hidden">
                 <img src={song.thumbnail} alt="" className="w-full h-full object-cover" />
               </div>
@@ -235,7 +236,7 @@ function LoggedinHome() {
         {!hasFetched  
           ? [...Array(6)].map((_, idx) => <SkeletonCard key={idx} />)
           : trendingSongs.slice(6, 12).map((song) => (
-            <div className="w-[160px] sm:min-w-[200px] flex-shrink-0 group relative rounded-2xl p-2 hover:bg-[#181818]" key={song._id} onClick={() => { setCurrentSong(song) }}>
+            <div className="w-[160px] sm:min-w-[200px] flex-shrink-0 group relative rounded-2xl p-2 hover:bg-[#181818]" key={song._id} onClick={() => { playSong(song) }}>
               <div className="w-[120px] h-[120px] sm:w-[150px] sm:h-[150px] m-auto rounded-2xl overflow-hidden">
                 <img src={song.thumbnail} alt="" className="w-full h-full object-cover" />
               </div>

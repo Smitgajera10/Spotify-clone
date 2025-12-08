@@ -1,14 +1,13 @@
 import { useState } from "react";
 import LoggedInContainer from "../containers/LoggedInContainer"
 import { useEffect } from "react";
-import { useContext } from "react";
-import songContext from "../contexts/songContext";
 import { makeAuthenticatedGETRequest } from "../utils/ServerHelpers";
 import SkeletonCard from "../components/SkeletonCard";
+import { useAppStore } from "../store/useAppStore";
 
 const TrendingSongs = () => {
     const [trendingSongs, setTrendingSongs] = useState([]);
-    const { setCurrentSong } = useContext(songContext);
+    const playSong = useAppStore(state => state.playSong)
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
@@ -44,7 +43,7 @@ const TrendingSongs = () => {
                 {loading
                     ? [...Array(28)].map((_, idx) => <SkeletonCard key={idx} />)
                     : trendingSongs.map((song) => (
-                        <div className="w-[160px] sm:min-w-[200px] flex-shrink-0 group relative rounded-2xl p-2 hover:bg-[#181818]" key={song._id} onClick={() => { setCurrentSong(song) }}>
+                        <div className="w-[160px] sm:min-w-[200px] flex-shrink-0 group relative rounded-2xl p-2 hover:bg-[#181818]" key={song._id} onClick={() => { playSong(song) }}>
                             <div className="w-[120px] h-[120px] sm:w-[150px] sm:h-[150px] m-auto rounded-2xl overflow-hidden">
                                 <img src={song.thumbnail} alt="" className="w-full h-full object-cover" />
                             </div>
