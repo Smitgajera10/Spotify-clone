@@ -5,68 +5,89 @@ import SingleSongCard from "../components/SingleSongCard";
 import { SearchContext } from "../contexts/SearchContext.jsx";
 
 const SearchPage = () => {
-    const searchInputRef = useRef(null);
-    const { searchValue } = useContext(SearchContext);
-    const [debouncedValue, setDebouncedValue] = useState("");
-    const [songData, setSongData] = useState([]);
+  const searchInputRef = useRef(null);
+  const { searchValue } = useContext(SearchContext);
 
-    useEffect(() => {
-        if (searchInputRef.current) {
-            searchInputRef.current.focus();
-        }
-    }, []);
+  const [debouncedValue, setDebouncedValue] = useState("");
+  const [songData, setSongData] = useState([]);
+  const [loading, setLoading] = useState(false);
 
-    useEffect(() => {
-        const handler = setTimeout(() => {
-            setDebouncedValue(searchValue);
-        }, 1000);
+  // auto focus search bar
+  useEffect(() => {
+    if (searchInputRef.current && !searchValue) {
+    searchInputRef.current.focus();
+  }
+  }, []);
 
-        return () => {
-            clearTimeout(handler);
-        };
-    }, [searchValue]);
+  // debounce
+  useEffect(() => {
+    const handler = setTimeout(() => setDebouncedValue(searchValue), 500);
+    return () => clearTimeout(handler);
+  }, [searchValue]);
 
-    //call api when debouncedValue changes
-    useEffect(() => {
-        if (debouncedValue.trim() !== "") {
-            searchSong();
-        }
-    }, [debouncedValue]);
+  // fetch songs
+  useEffect(() => {
+    if (!debouncedValue.trim()) {
+      setSongData([]);
+      return;
+    }
+    searchSong();
+  }, [debouncedValue]);
 
+  const searchSong = async () => {
+    setLoading(true);
 
-    const searchSong = async () => {
-        if (!debouncedValue.trim()) return;
+    try {
+      const apiSongs = await makeAuthenticatedGETRequest(`/api/search?query=${debouncedValue}`);
+      setSongData(apiSongs || []);
+    } catch (err) {
+      console.error("Search failed:", err);
+      setSongData([]);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-        try {
-            const apiSongs = await makeAuthenticatedGETRequest(`/api/search?query=${searchValue}`);
-            setSongData(apiSongs);
-            console.log("Search results (combined):", apiSongs);
-        } catch (err) {
-            console.error("Search failed:", err);
-        }
-    };
+  return (
+    <LoggedInContainer curActiveScreen={"search"} searchInputRef={searchInputRef}>
+      <div className="p-5 pb-24">
 
-    return (
-        <LoggedInContainer curActiveScreen={"search"} searchInputRef={searchInputRef} >
+        {/* Title */}
+        {debouncedValue ? (
+          <p className="text-white text-lg font-semibold mb-4">
+            Results for <span className="text-blue-400">“{debouncedValue}”</span>
+          </p>
+        ) : (
+          <p className="text-gray-400 text-base py-4">Type to search songs...</p>
+        )}
 
-            <div>
-                {songData.length > 0 ? (
-                    <div className="pt-5 pl-4 space-y-2">
-                        <div className="text-white text-xl font-semibold pb-4 pl-2">
-                            Search Results for: <span className="text-blue-400">{debouncedValue}</span>
-                        </div>
-                        {songData.map((item) => (
-                            <SingleSongCard info={item}
-                                key={JSON.stringify(item)}
-                                playSound={() => { }} />
-                        ))}
-                    </div>
-                ) : (
-                    <p className="no-results">No songs found</p>
-                )}
-            </div>
-        </LoggedInContainer>
-    );
+        {/* Loading State */}
+        {loading && (
+          <div className="space-y-3 animate-pulse">
+            {[1,2,3,4,5].map((i) => (
+              <div key={i} className="h-14 rounded-xl bg-white/10"></div>
+            ))}
+          </div>
+        )}
+
+        {/* Results */}
+        {!loading && songData.length > 0 && (
+          <div className="space-y-2 mt-2">
+            {songData.map((item) => (
+              <SingleSongCard key={item._id || item.track} info={item} playSound={() => {}} />
+            ))}
+          </div>
+        )}
+
+        {/* No Results */}
+        {!loading && debouncedValue && songData.length === 0 && (
+          <div className="text-center text-gray-400 text-sm mt-10">
+            No results found.
+          </div>
+        )}
+      </div>
+    </LoggedInContainer>
+  );
 };
 
 export default SearchPage;

@@ -24,8 +24,8 @@ function AddToPlaylistModel({ show, onClose, onAdd, selectedSong }) {
   };
 
   const handlePlaylistClick = (playlist) => {
-  if (!selectedSong || !selectedSong._id) return;
-
+  if (!selectedSong) return;
+  
   const isSongPresent = playlist.songs?.find(song => song.track === selectedSong.track);
 
 

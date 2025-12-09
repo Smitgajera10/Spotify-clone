@@ -9,6 +9,7 @@ import PlaylistCard from '../components/PlaylistCard.jsx';
 import CreatePlayListModel from '../models/CreatePlaylistModel.jsx';
 import AddToPlaylistModel from '../models/AddToPlaylistModel.jsx';
 import { useAppStore } from '../store/useAppStore.js';
+import { useMemo } from 'react';
 
 function LoggedInContainer({ children, curActiveScreen, searchInputRef }) {
   const currentSong = useAppStore((s) => s.currentSong);
@@ -43,11 +44,6 @@ function LoggedInContainer({ children, curActiveScreen, searchInputRef }) {
   const navigate = useNavigate();
   const handleInputChange = (e) => {
     setSearchValue(e.target.value);
-    if (e.target.value.trim() === "") {
-      if (curActiveScreen !== "home") navigate("/home", { replace: true });
-    } else {
-      if (curActiveScreen !== "search") navigate("/search", { replace: true });
-    }
   };
 
   const fetchPlaylists = async () => {
@@ -73,6 +69,13 @@ function LoggedInContainer({ children, curActiveScreen, searchInputRef }) {
     localStorage.clear();
   };
 
+   function decodeHtmlEntities(str) {
+      const parser = new DOMParser();
+      const decoded = parser.parseFromString(str, "text/html").body.textContent;
+      return decoded;
+    }
+  
+  const decodedName = useMemo(() => decodeHtmlEntities(currentSong?.name), [currentSong?.name]);
   return (
     <>
       <div className="bg-black text-white w-full min-h-screen flex flex-col">
@@ -299,7 +302,7 @@ function LoggedInContainer({ children, curActiveScreen, searchInputRef }) {
               className='h-12 w-12 rounded mr-3'
             />
             <div className="min-w-0">
-              <div className="text-sm font-medium truncate">{currentSong.name}</div>
+              <div className="text-sm font-medium truncate">{decodedName}</div>
               <div className="text-xs text-gray-400 truncate">
                 {currentSong?.artistName}
               </div>

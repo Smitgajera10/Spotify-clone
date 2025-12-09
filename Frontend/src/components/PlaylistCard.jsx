@@ -1,36 +1,47 @@
-import { Icon } from "@iconify/react/dist/iconify.js";
+import { Icon } from "@iconify/react";
 import React from "react";
 import { useNavigate } from "react-router";
 
+const PlaylistCard = ({ title, description, imgUrl, playlistId, owner }) => {
+  const navigate = useNavigate();
 
-const PlaylistCard = ({ title, description, imgUrl, playlistId , owner}) => {
-    const navigate = useNavigate();
-    return (
-        <div
-            className="bg-black/70 w-full p-1 rounded-lg cursor-pointer hover:bg-gray-900 flex "
-            onClick={() => {
-                navigate("/playlist/" + playlistId);
-            }}
-        >
-            {imgUrl ?
-                <div className="h-12 w-12">
-                    <img className="w-full h-full rounded-md" src={imgUrl} alt="label"/>
-                </div>
-                : <div className="h-12 w-12 bg-black/30 rounded-xl">
-                    <Icon icon="mdi:playlist-music" className="w-full p-2 h-full" />
-                </div>
-            }
-            <div className="flex flex-col justify-between px-4 w-full">
-                <div className="text-white font-semibold">{title}</div>
-                <div className="flex space-x-0.5 items-center">
-                    <div className="text-white/50 text-sm">Playlist</div>
-                    <Icon icon="ph:dot-outline" className="text-white/50" />
-                    <div className="text-white/50 text-sm">{description ? description : owner.firstName + " " + owner.lastName}</div>
-                </div>
-            </div>
-
+  return (
+    <div
+      onClick={() => navigate("/playlist/" + playlistId)}
+      className="flex items-center bg-[#161616] rounded-xl p-3 active:bg-[#222] transition 
+                 shadow-sm active:scale-[0.98]"
+    >
+      {/* Thumbnail */}
+      {imgUrl ? (
+        <img
+          src={imgUrl}
+          alt="Playlist"
+          className="w-14 h-14 rounded-lg object-cover bg-black/40"
+        />
+      ) : (
+        <div className="w-14 h-14 rounded-lg bg-black/40 flex items-center justify-center">
+          <Icon icon="mdi:playlist-music" className="text-gray-300 text-3xl" />
         </div>
-    );
+      )}
+
+      {/* Text */}
+      <div className="ml-4 flex flex-col">
+        <div className="text-white font-semibold text-base truncate">
+          {title}
+        </div>
+
+        <div className="text-sm text-gray-400 flex items-center space-x-1 truncate">
+          <span>Playlist</span>
+          <Icon icon="ph:dot-outline" />
+          <span>
+            {description
+              ? description
+              : `${owner.firstName} ${owner.lastName}`}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
 };
 
 export default React.memo(PlaylistCard);

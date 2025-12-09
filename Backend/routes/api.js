@@ -9,59 +9,80 @@ const cheerio = require("cheerio");
 const axios = require("axios");
 const router = express.Router();
 const qs = require('qs');
+const cache = require("../services/cacheService");
 
 const SAAVN_BASE_URL = process.env.SAAVAN_BASE_URL;
 
 router.get('/search', async (req, res) => {
-  const query = req.query.query;
+  const query = req.query.query?.trim();
   if (!query) return res.status(400).json({ error: 'Query is required' });
+
+  const cacheKey = `search:${query.toLowerCase()}`;
+
+  // 1. Check Cache
+  const cached = await cache.get(cacheKey);
+  if (cached) {
+    return res.json(JSON.parse(cached));
+  }
 
   try {
     const response = await axios.get(`${SAAVN_BASE_URL}/search/songs?query=${query}`);
-    const results = response.data?.data?.results || [];
+    let results = response.data?.data?.results || [];
 
-    // ⭐ Sort by playCount DESC
+    // Sort by playCount
     results.sort((a, b) => (b.playCount || 0) - (a.playCount || 0));
 
-    // Format songs
     const formattedSongs = results.map(song => {
       const primaryArtist = song.artists?.primary?.[0];
 
       return {
         _id: song.id,
-        name: song.name || "Unknown Song",
+        name: song.name || "",
         thumbnail: song.image?.[2]?.url?.replace("http://", "https://") || "",
         track: song.downloadUrl?.[4]?.url?.replace("http://", "https://") || "",
-        playCount: song.playCount || 0,  // ⭐ include playCount
+        playCount: song.playCount || 0,
         artist: primaryArtist?.id,
-        artistName: primaryArtist?.name || "Unknown Artist",
+        artistName: primaryArtist?.name || "",
       };
     });
 
+    // 2. Store in Cache for 10 min
+    await cache.setEx(cacheKey, 60 * 10, JSON.stringify(formattedSongs));
+
     res.json(formattedSongs);
-  } catch (error) {
-    console.error('Search error:', error);
-    res.status(500).json({ error: 'Failed to fetch songs' });
+
+  } catch (err) {
+    console.error("Search error:", err);
+    res.status(500).json({ error: "Failed to fetch songs" });
   }
 });
 
 
 
+
 router.get("/tsongs", async (req, res) => {
+  const cacheKey = "trending:songs";
+
+  const cached = await cache.get(cacheKey);
+  if (cached) {
+    return res.json(JSON.parse(cached));
+  }
+
   try {
     const trendingDoc = await TrendingSongs.findOne();
 
-    if (trendingDoc && Array.isArray(trendingDoc.songs) && trendingDoc.songs.length > 0) {
-      return res.json({ trendingSongs: trendingDoc.songs });
-    }
+    const response = { trendingSongs: trendingDoc?.songs || [] };
 
-    // Optional: Fallback response if no trending data is available
-    return res.json({ trendingSongs: [] });
+    await cache.setEx(cacheKey, 60 * 10, JSON.stringify(response));
+
+    res.json(response);
+
   } catch (err) {
     console.error("Trending fetch failed:", err.message);
     res.status(500).json({ error: "Trending fetch failed" });
   }
 });
+
 
 async function updateTrendingSongs() {
   try {
@@ -124,8 +145,9 @@ async function updateTrendingSongs() {
 
 // Schedule to run once a week (Sunday)
 cron.schedule("0 0 * * 0", updateTrendingSongs);
-router.post("/admin/update-trending" , async (req, res)=>{
+router.post("/admin/update-trending", async (req, res) => {
   try {
+    await cache.del("trending:songs");
     const response = await updateTrendingSongs();
     res.status(200).json(response);
   } catch (err) {
@@ -133,6 +155,7 @@ router.post("/admin/update-trending" , async (req, res)=>{
     res.status(500).json({ error: "Trending update failed" });
   }
 });
+
 
 
 // Popular Albums
@@ -386,3 +409,4 @@ async function fetchPlaylistSongs(playlistUrl) {
 
 
 module.exports = router;
+module.exports.scrapeKworbTrendingSongs = scrapeKworbTrendingSongs;

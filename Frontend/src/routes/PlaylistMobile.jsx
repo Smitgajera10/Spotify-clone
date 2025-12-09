@@ -1,65 +1,81 @@
-import { useEffect, useState } from 'react';
-import { makeAuthenticatedGETRequest } from '../utils/ServerHelpers'
-import LoggedInContainer from '../containers/LoggedInContainer';
-import PlaylistCard from '../components/PlaylistCard';
-import CreatePlaylistModel from '../models/CreatePlaylistModel';
+import { useEffect, useState } from "react";
+import { makeAuthenticatedGETRequest } from "../utils/ServerHelpers";
+import LoggedInContainer from "../containers/LoggedInContainer";
+import PlaylistCard from "../components/PlaylistCard";
+import CreatePlaylistModel from "../models/CreatePlaylistModel";
 
 function PlaylistMobile() {
-    const [playlists, setplaylists] = useState([]);
-    const [createPlaylistModal, setCreatePlaylistModal] = useState(false)
-    const getPlaylists = async () => {
-        const responce = await makeAuthenticatedGETRequest("/playlist/me");
-        setplaylists(responce.data)
-    }
-    useEffect(() => {
-        getPlaylists();
-    }, [])
+  const [playlists, setPlaylists] = useState([]);
+  const [createPlaylistModal, setCreatePlaylistModal] = useState(false);
 
-    return (
-        <LoggedInContainer curActiveScreen={"library"} >
-            <CreatePlaylistModel
-                show={createPlaylistModal}
-                fetchPlaylists={getPlaylists}
-                onClose={() => setCreatePlaylistModal(false)}
-            />
-            <div className='p-8'>
-                <div className='text-white text-xl font-semibold pb-4 pl-2'>Your Library</div>
-                <div className='space-y-3 overflow-auto'>
-                    {playlists.length > 0 ? (playlists.map((item) => {
-                        return <PlaylistCard
-                            key={item._id}
-                            playlistId={item._id}
-                            title={item.name}
-                            description={item.description}
-                            owner={item.owner}
-                            imgUrl={item.thumbnail}
-                        />
-                    })
-                    ) : (
-                        <div className="bg-[#1f1f1f] m-3 p-4 rounded-xl">
-                            <div className="font-bold mb-2">Create your first playlist</div>
-                            <div className="text-sm text-gray-400 mb-4">It's easy, we'll help you</div>
-                            <button
-                                className="bg-white text-black rounded-full px-4 py-2 font-bold hover:scale-105 transition-transform"
-                                onClick={() => setCreatePlaylistModal(true)}
-                            >
-                                Create Playlist
-                            </button>
-                        </div>
-                    )}
-                    <div className="flex justify-center">
-                    <button
-                        className="bg-white text-black rounded-full px-4 py-2 font-bold"
-                        onClick={() => setCreatePlaylistModal(true)}
-                    >
-                        Create New Playlist
-                    </button>
-                    </div>
-                </div>
+  const getPlaylists = async () => {
+    const response = await makeAuthenticatedGETRequest("/playlist/me");
+    setPlaylists(response.data || []);
+  };
+
+  useEffect(() => {
+    getPlaylists();
+  }, []);
+
+  return (
+    <LoggedInContainer curActiveScreen={"library"}>
+      <CreatePlaylistModel
+        show={createPlaylistModal}
+        fetchPlaylists={getPlaylists}
+        onClose={() => setCreatePlaylistModal(false)}
+      />
+
+      <div className="p-5 pb-24 overflow-y-auto h-full">
+
+        {/* Header */}
+        <div className="text-white text-2xl font-bold mb-5">
+          Your Library
+        </div>
+
+        {/* Playlists Section */}
+        <div className="space-y-3">
+          {playlists.length > 0 ? (
+            playlists.map((item) => (
+              <PlaylistCard
+                key={item._id}
+                playlistId={item._id}
+                title={item.name}
+                description={item.description}
+                owner={item.owner}
+                imgUrl={item.thumbnail}
+              />
+            ))
+          ) : (
+            /* Empty State */
+            <div className="bg-[#1a1a1a] rounded-xl p-6 text-center">
+              <div className="text-xl font-bold text-white mb-2">
+                Create Your First Playlist
+              </div>
+              <div className="text-gray-400 text-sm mb-4">
+                Add songs and build your collection.
+              </div>
+
+              <button
+                className="bg-white text-black rounded-full px-5 py-2 font-medium active:scale-95 transition"
+                onClick={() => setCreatePlaylistModal(true)}
+              >
+                Create Playlist
+              </button>
             </div>
-        </LoggedInContainer>
-    )
-}
+          )}
+        </div>
 
+        {/* Floating Add Button */}
+        <button
+          className="fixed bottom-20 right-6 bg-green-500 text-black font-bold rounded-full px-5 py-3 shadow-xl 
+                     active:scale-95 transition"
+          onClick={() => setCreatePlaylistModal(true)}
+        >
+          + New Playlist
+        </button>
+      </div>
+    </LoggedInContainer>
+  );
+}
 
 export default PlaylistMobile;

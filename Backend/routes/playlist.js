@@ -5,6 +5,7 @@ const mongoose = require("mongoose");
 const Playlist = require("../models/Playlist");
 const User = require("../models/User");
 const Song = require("../models/Song");
+const redisClient = require("../services/cacheService");
 
 // create playlist
 router.post(
@@ -27,6 +28,7 @@ router.post(
     };
 
     const playlist = await Playlist.create(playlistData);
+    await redisClient.del(`playlist:me:${currentuser._id}`);
     return res.status(200).json(playlist);
   }
 );
@@ -55,7 +57,8 @@ router.delete(
 
     //now delete the playlist
     await Playlist.deleteOne({ _id: playlistId });
-
+    await redisClient.del(`playlist:me:${currentUser._id}`);
+    await redisClient.del(`playlist:${playlistId}`);
     return res.status(200).json({ message: "Playlist deleted successfully" });
   }
 );
@@ -66,21 +69,42 @@ router.get(
   passport.authenticate("jwt", { session: false }),
   async (req, res) => {
     const playlistId = req.params.playlistId;
+    const cacheKey = `playlist:${playlistId}`;
 
-    const playlist = await Playlist.findOne({ _id: playlistId }).populate({
-      path: "songs",
-      populate: {
-        path: "artist",
-      },
-    });
+    try {
+      //  Try Redis
+      const cached = await redisClient.get(cacheKey);
+      if (cached) {
+        return res.status(200).json(JSON.parse(cached));
+      }
 
-    if (!playlist) {
-      return res.status(301).json({ error: "Invalid ID" });
+      //  Fetch DB if not cached
+      const playlist = await Playlist.findOne({ _id: playlistId }).populate({
+        path: "songs",
+        populate: {
+          path: "artist",
+        },
+      });
+
+      if (!playlist) {
+        return res.status(301).json({ error: "Invalid ID" });
+      }
+
+      //  Store in cache
+      await redisClient.setEx(
+        cacheKey,
+        300, // 5 minutes
+        JSON.stringify(playlist)
+      );
+
+      return res.status(200).json(playlist);
+    } catch (err) {
+      console.error("Playlist GET cache error:", err);
+      return res.status(500).json({ error: "Server error" });
     }
-
-    return res.status(200).json(playlist);
   }
 );
+
 
 // get playlist by artist
 router.get(
@@ -88,13 +112,36 @@ router.get(
   passport.authenticate("jwt", { session: false }),
   async (req, res) => {
     const artistId = req.user._id;
+    const cacheKey = `playlist:me:${artistId}`;
 
-    const playlists = await Playlist.find({ owner: artistId }).populate([
-      "owner" , "songs"
-    ]);
-    return res.status(200).json({ data: playlists });
+    try {
+      //  1. Try Redis First
+      const cached = await redisClient.get(cacheKey);
+      if (cached) {
+        return res.status(200).json({ data: JSON.parse(cached) });
+      }
+
+      //  2. Fetch from DB if not cached
+      const playlists = await Playlist.find({ owner: artistId }).populate([
+        "owner",
+        "songs",
+      ]);
+
+      //  3. Store in Redis for 5 minutes
+      await redisClient.setEx(
+        cacheKey,
+        300, 
+        JSON.stringify(playlists)
+      );
+
+      return res.status(200).json({ data: playlists });
+    } catch (err) {
+      console.error("Playlist cache error:", err);
+      return res.status(500).json({ error: "Server error" });
+    }
   }
 );
+
 
 router.get(
   "/get/artist/:artistId",
@@ -167,7 +214,9 @@ router.post(
        
       playlist.songs.push(song._id);
       await playlist.save();
-      
+      await redisClient.del(`playlist:me:${currentUser._id}`);
+      await redisClient.del(`playlist:${playlistId}`);
+
 
       return res.status(200).json({ playlist });
     } catch (err) {
@@ -208,6 +257,8 @@ router.delete(
 
     playlist.songs = playlist.songs.filter((song) => !song.equals(songId));
     await playlist.save();
+    await redisClient.del(`playlist:me:${currentUser._id}`);
+    await redisClient.del(`playlist:${playlistId}`);
 
     return res.status(200).json({ playlist });
   }
@@ -241,6 +292,8 @@ router.post(
     if (description) playlist.description = description;
 
     await playlist.save();
+    await redisClient.del(`playlist:me:${currentUser._id}`);
+    await redisClient.del(`playlist:${playlistId}`);
 
     return res.status(200).json({ playlist });
   }

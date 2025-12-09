@@ -11,7 +11,7 @@ const JwtStrategy = require("passport-jwt").Strategy,
   ExtractJwt = require("passport-jwt").ExtractJwt;
 require("dotenv").config();
 const compression = require("compression");
-
+const { connectCache } =  require("./services/cacheService.js");
 const app = express();
 const port = process.env.PORT;
 
@@ -21,6 +21,15 @@ app.use(compression());
 
 //for converting all inputs to json
 app.use(express.json());
+
+// connect redis
+(async () => {
+  try {
+    await connectCache();
+  } catch (err) {
+    console.error("Failed to connect to Redis:", err);
+  }
+})();
 
 // connecting mongodb cluster..
 mongoose
@@ -62,6 +71,7 @@ app.use("/auth", authRoutes);
 app.use("/song", songRoutes);
 app.use("/playlist", playlistRoutes);
 app.use("/api" , apiRoutes);
+// app.use("/api", searchRouter);
 
 app.listen(port, () => {
   console.log(`Server is running on port ${port}`);
